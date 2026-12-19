@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -7,15 +8,17 @@ class SimulatedChatScreen extends StatefulWidget {
   const SimulatedChatScreen({super.key});
 
   @override
-  State<SimulatedChatScreen> createState() => _SimulatedChatScreenState();
+  State<SimulatedChatScreen> createState() =>
+      _SimulatedChatScreenState();
 }
 
 class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
-  // Android Emulator address. For a physical phone, replace with your PC's
-  // local network IPv4 address, for example http://192.168.1.5:3000/api/chat.
+  // Android Emulator address.
+  // For a physical phone, use your PC's local network IPv4 address.
   static const String apiUrl = 'http://10.0.2.2:3000/api/chat';
 
-  final TextEditingController messageController = TextEditingController();
+  final TextEditingController messageController =
+      TextEditingController();
   final ScrollController scrollController = ScrollController();
 
   final List<Map<String, String>> messages = [
@@ -34,15 +37,36 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
   String warning = 'Send a message to analyse its risk.';
   bool isSending = false;
 
+  // Sends current message and previous conversation context to Gemini.
   Future<void> sendMessage() async {
     final text = messageController.text.trim();
+
     if (text.isEmpty || isSending) return;
 
+    // Collect previous user and assistant messages.
+    // Scammer messages are excluded from Gemini conversation history.
+    final history = messages
+        .where((message) =>
+            message['sender'] == 'user' ||
+            message['sender'] == 'assistant')
+        .map((message) => {
+              'role': message['sender'] == 'assistant'
+                  ? 'assistant'
+                  : 'user',
+              'text': message['text'] ?? '',
+            })
+        .toList();
+
     setState(() {
-      messages.add({'text': text, 'sender': 'user'});
+      messages.add({
+        'text': text,
+        'sender': 'user',
+      });
+
       isSending = true;
       warning = 'Analysing message...';
     });
+
     messageController.clear();
     _scrollToBottom();
 
@@ -50,13 +74,20 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
       final response = await http
           .post(
             Uri.parse(apiUrl),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'message': text}),
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'message': text,
+              'history': history,
+            }),
           )
           .timeout(const Duration(seconds: 100));
 
       if (response.statusCode != 200) {
-        throw Exception('Server returned ${response.statusCode}: ${response.body}');
+        throw Exception(
+          'Server returned ${response.statusCode}: ${response.body}',
+        );
       }
 
       final Map<String, dynamic> data =
@@ -66,21 +97,34 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
         throw Exception(data['error'] ?? 'Analysis failed');
       }
 
-      final score = (data['riskScore'] as num?)?.toInt() ?? 0;
-      final level = (data['riskLevel'] as String?) ?? 'LOW';
-      final explanation = (data['warning'] as String?) ??
-          'Analysis completed.';
-      final reply = (data['reply'] as String?) ??
-          'Analysis completed. Please stay cautious.';
+      final score =
+          (data['riskScore'] as num?)?.toInt() ?? 0;
+
+      final level =
+          (data['riskLevel'] as String?) ?? 'LOW';
+
+      final explanation =
+          (data['warning'] as String?) ??
+              'Analysis completed.';
+
+      final reply =
+          (data['reply'] as String?) ??
+              'Analysis completed. Please stay cautious.';
 
       if (!mounted) return;
+
       setState(() {
         riskScore = score.clamp(0, 100);
         riskLevel = level;
         warning = explanation;
-        messages.add({'text': reply, 'sender': 'assistant'});
+
+        messages.add({
+          'text': reply,
+          'sender': 'assistant',
+        });
       });
 
+      // Preserve existing Firestore incident recording.
       ScamStore.instance.add(
         ScamIncident(
           message: text,
@@ -92,6 +136,7 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
       );
     } catch (error) {
       if (!mounted) return;
+
       setState(() {
         messages.add({
           'text': 'I could not connect to the ScamShield server. '
@@ -99,11 +144,16 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
               'the API address is correct. Details: $error',
           'sender': 'assistant',
         });
-        warning = 'Server connection failed. No new risk result was produced.';
+
+        warning =
+            'Server connection failed. No new risk result was produced.';
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not connect to the AI backend. Check server and network.'),
+          content: Text(
+            'Could not connect to the AI backend. Check server and network.',
+          ),
         ),
       );
     } finally {
@@ -149,10 +199,16 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Simulated Scam Chat', style: TextStyle(fontSize: 17)),
+            Text(
+              'Simulated Scam Chat',
+              style: TextStyle(fontSize: 17),
+            ),
             Text(
               'Backend-connected prototype',
-              style: TextStyle(fontSize: 11, color: Colors.greenAccent),
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.greenAccent,
+              ),
             ),
           ],
         ),
@@ -172,6 +228,8 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
                     'Messages are sent to your local ScamShield backend. '
                     'The current backend uses rule-based risk scoring and '
                     'Olostep research for selected suspicious messages. '
+                    'Previous user and assistant messages are sent as '
+                    'conversation context to Gemini. '
                     'It is a prototype, not a guaranteed scam detector.',
                     style: TextStyle(color: Colors.white70),
                   ),
@@ -189,20 +247,26 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
       ),
       body: Column(
         children: [
+          // AI Risk Analysis Card
           Container(
             margin: const EdgeInsets.all(12),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: const Color(0xFF18213A),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: riskColor.withOpacity(0.5)),
+              border: Border.all(
+                color: riskColor.withOpacity(0.5),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.security, color: Colors.white),
+                    const Icon(
+                      Icons.security,
+                      color: Colors.white,
+                    ),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
@@ -218,7 +282,9 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
                       const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
                       )
                     else
                       Text(
@@ -241,23 +307,36 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
                 const SizedBox(height: 10),
                 Text(
                   'Risk Score: $riskScore / 100',
-                  style: const TextStyle(color: Colors.white70),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   warning,
-                  style: TextStyle(color: riskColor, fontSize: 12),
+                  style: TextStyle(
+                    color: riskColor,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
           ),
+
+          // Assistant Header
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 10,
+            ),
             child: const Row(
               children: [
                 CircleAvatar(
                   backgroundColor: Color(0xFF3A315F),
-                  child: Icon(Icons.person, color: Colors.white),
+                  child: Icon(
+                    Icons.person,
+                    color: Colors.white,
+                  ),
                 ),
                 SizedBox(width: 10),
                 Column(
@@ -272,14 +351,20 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
                     ),
                     Text(
                       'Prototype assistant',
-                      style: TextStyle(color: Colors.white54, fontSize: 11),
+                      style: TextStyle(
+                        color: Colors.white54,
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
               ],
             ),
           ),
+
           const Divider(color: Colors.white12),
+
+          // Chat Messages
           Expanded(
             child: ListView.builder(
               controller: scrollController,
@@ -287,16 +372,22 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
               itemCount: messages.length,
               itemBuilder: (context, index) {
                 final message = messages[index];
-                final isUser = message['sender'] == 'user';
+
+                final isUser =
+                    message['sender'] == 'user';
+
                 return Align(
                   alignment: isUser
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
                   child: Container(
                     constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.78,
+                      maxWidth:
+                          MediaQuery.of(context).size.width * 0.78,
                     ),
-                    margin: const EdgeInsets.symmetric(vertical: 6),
+                    margin: const EdgeInsets.symmetric(
+                      vertical: 6,
+                    ),
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
                       color: isUser
@@ -316,29 +407,43 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
               },
             ),
           ),
+
+          // High Risk Warning
           if (riskLevel == 'HIGH')
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.symmetric(horizontal: 12),
+              margin: const EdgeInsets.symmetric(
+                horizontal: 12,
+              ),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.red.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.redAccent),
+                border: Border.all(
+                  color: Colors.redAccent,
+                ),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.redAccent,
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Never share OTP, PIN or banking details!',
-                      style: TextStyle(color: Colors.redAccent, fontSize: 12),
+                      style: TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
+
+          // Message Input
           Container(
             padding: const EdgeInsets.all(12),
             color: const Color(0xFF141B30),
@@ -348,10 +453,14 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
                   child: TextField(
                     controller: messageController,
                     enabled: !isSending,
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(
+                      color: Colors.white,
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Type your message...',
-                      hintStyle: const TextStyle(color: Colors.white38),
+                      hintStyle: const TextStyle(
+                        color: Colors.white38,
+                      ),
                       filled: true,
                       fillColor: const Color(0xFF202A43),
                       border: OutlineInputBorder(
@@ -367,7 +476,11 @@ class _SimulatedChatScreenState extends State<SimulatedChatScreen> {
                   backgroundColor: const Color(0xFF7864D9),
                   child: IconButton(
                     onPressed: isSending ? null : sendMessage,
-                    icon: const Icon(Icons.send, color: Colors.white, size: 19),
+                    icon: const Icon(
+                      Icons.send,
+                      color: Colors.white,
+                      size: 19,
+                    ),
                   ),
                 ),
               ],
