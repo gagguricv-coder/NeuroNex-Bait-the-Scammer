@@ -1,0 +1,39 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "neuronex-scamshield",
+          "appId": "1:309839521444:android:612e28a01c1affd425a831",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "neuronex-scamshield",
+          "configurations": {
+            "android": "1:309839521444:android:612e28a01c1affd425a831",
+            "ios": "1:309839521444:ios:bd88c38c2d57932025a831",
+            "macos": "1:309839521444:ios:bd88c38c2d57932025a831",
+            "web": "1:309839521444:web:e997d4e097522d1e25a831",
+            "windows": "1:309839521444:web:6f79d499bcb3ea8225a831"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ]
+}

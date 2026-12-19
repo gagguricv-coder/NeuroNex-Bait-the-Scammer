@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+.env
+functions/.env
+# Node.js
+node_modules/
+npm-debug.log*
+# Firebase local cache
+.firebase/
+.firebase
+functions/node_modules/

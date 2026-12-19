@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "309839521444",
+    "project_id": "neuronex-scamshield",
+    "storage_bucket": "neuronex-scamshield.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:309839521444:android:612e28a01c1affd425a831",
+        "android_client_info": {
+          "package_name": "com.example.bait_the_scammer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBBStYACQV0-z2I-hppAnt_ky5U2Z6x0g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
